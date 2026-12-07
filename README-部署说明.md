@@ -1,69 +1,44 @@
-# VIP追剧助手 · 手机版部署说明
+# VIP追剧助手 · 手机版（PWA）
 
-## 一、当前可访问地址（临时）
+## 一、固定访问地址
 
 ```
-https://5e6e78f9032682.app.lhr.life
+https://mser6.github.io/vip-app/
 ```
 
-由本机 `python -m http.server 8000` + SSH 反向隧道（localhost.run）临时映射到公网。
+- 托管：GitHub Pages（免费、永久、HTTPS）
+- 源码仓库：<https://github.com/mser6/vip-app>
+- 部署方式：推送 `main` 分支 → GitHub Actions 自动发布（工作流 `.github/workflows/deploy.yml`）
+- 手机打开后「添加到主屏幕」即为全屏独立应用
 
-**特性与限制**
+### 如何更新
 
-- 电脑必须开机且两个后台任务在跑，关机即失效；
-- 免费隧道域名会定期轮换，换域名后需重新生成二维码；
-- 免费带宽被限速（约 1 秒延迟），打开首屏约 2–4 秒；
-- 页面本身是纯静态文件，不含任何个人信息。
-
-## 二、长期方案（推荐，一次搞定永久可用）
-
-### 方案 A：Netlify Drop（最快，约 30 秒，永久免费 HTTPS）
-
-1. 打开 <https://app.netlify.com/drop>
-2. 把 `mobile-deploy.zip` 直接拖进页面（或拖 `mobile` 文件夹）
-3. 拿到形如 `https://随机名.netlify.app` 的地址，永久有效
-4. 手机打开该地址 → 添加到主屏幕
-
-无需注册即可先试；注册后可在 Site settings 里改成好记的域名。
-
-### 方案 B：GitHub Pages
+改完文件后：
 
 ```powershell
 cd D:\安装包归档\mobile
-git init
-git add .
-git commit -m "feat: VIP追剧助手 PWA"
-git branch -M main
-git remote add origin https://github.com/你的用户名/vip-app.git
-git push -u origin main
+git add -A
+git commit -m "update"
+git push
 ```
 
-仓库 **Settings → Pages → Source: main / (root) → Save**，
-稍等 1 分钟访问 `https://你的用户名.github.io/vip-app/`。
+约 1 分钟后线上生效。若页面没变化，把 `sw.js` 里的 `CACHE = "vipapp-v1"` 版本号 +1。
 
-### 方案 C：Cloudflare 命名隧道（用自己域名，稳定）
-
-```powershell
-cloudflared tunnel login
-cloudflared tunnel create vip-app
-cloudflared tunnel route dns vip-app vip.你的域名.com
-cloudflared tunnel run --url http://127.0.0.1:8000 vip-app
-```
-
-（`cloudflared` 已装好在 `C:\Program Files (x86)\cloudflared\`）
-
-## 三、文件清单
+## 二、文件清单
 
 | 文件 | 作用 |
 |---|---|
-| `index.html` | 单页应用，全部逻辑内联，无外部依赖 |
-| `manifest.webmanifest` | PWA 配置：名称、图标、standalone 全屏 |
-| `sw.js` | Service Worker，缓存壳层，仅作用于本站，跨域不介入 |
-| `icon-192.png` / `icon-512.png` | 桌面图标（含 maskable 内边距） |
-| `qr.png` | 局域网地址二维码（10.20.66.187:8000） |
-| `qr-public.png` | 公网地址二维码 |
+| `index.html` | 单页应用，逻辑内联，无外部依赖 |
+| `manifest.webmanifest` | PWA 配置：名称、图标、standalone 全屏、主题色 |
+| `sw.js` | Service Worker，缓存壳层；仅作用于本站，跨域请求不介入 |
+| `icon-192.png` / `icon-512.png` | 桌面图标（含 maskable 安全边距） |
+| `qr-fixed.png` | **固定地址二维码**（推荐使用） |
+| `qr-public.png` / `qr.png` | 旧二维码（临时隧道 / 局域网），已废弃 |
+| `netlify.toml` | Netlify 备用部署配置（安全头、缓存策略） |
+| `deploy-gh-pages.ps1` | 建仓 + 推送 + 开启 Pages 的自动化脚本 |
+| `deploy-netlify.ps1` / `deploy-surge.ps1` | 备选托管一键部署 |
 
-## 四、局域网本地使用（不依赖公网）
+## 三、局域网本地调试
 
 ```powershell
 cd D:\安装包归档\mobile
@@ -71,11 +46,22 @@ python -m http.server 8000 --bind 0.0.0.0
 ```
 
 手机连同一 WiFi，访问 `http://<电脑局域网IP>:8000/`。
+注意：局域网 http 下 PWA 的 standalone 不生效，只能当普通网页用。
 
-## 五、常见问题
+## 四、常见问题
 
-**手机打不开** → Windows 防火墙拦截入站，放行 Python 的 8000 端口。
+**页面没更新** → Service Worker 缓存优先。改 `sw.js` 的 `CACHE` 版本号，或在手机浏览器里清除站点数据。
 
-**添加到主屏幕后还是浏览器样子** → 必须通过 https（或 localhost）访问，PWA 的 standalone 才会生效；局域网 http 只能当书签用。
+**添加到主屏幕后还是浏览器样式** → 必须走 https 访问，`https://mser6.github.io/vip-app/` 已满足。
 
-**改了页面不生效** → Service Worker 缓存优先，`sw.js` 里的 `CACHE` 版本号改一下（如 `vipapp-v2`），再刷新。
+**Actions 部署失败** → 仓库 Settings → Pages → Source 必须是「GitHub Actions」；工作流需要 `pages: write` 与 `id-token: write` 权限（已在配置里声明）。
+
+**想绑自己的域名** → 仓库 Settings → Pages → Custom domain，并在域名 DNS 加一条 CNAME 指向 `mser6.github.io`。
+
+## 五、备选托管方案
+
+| 方案 | 地址形态 | 说明 |
+|---|---|---|
+| Netlify Drop | `https://xxx.netlify.app` | 把 `mobile-deploy.zip` 拖到 app.netlify.com/drop |
+| surge.sh | `https://自定义前缀.surge.sh` | 运行 `deploy-surge.ps1`，首次需设邮箱密码 |
+| Cloudflare 命名隧道 | `https://自定义域名` | 需要自有域名，且依赖本机开机 |
